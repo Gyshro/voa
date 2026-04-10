@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>fly to the moon</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Crimson+Pro:ital,wght@0,300;0,400;1,300;1,400&display=swap');
+  :root { --space:#020510; --moon:#f5e6c8; --fire2:#ffcc00; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#020510; touch-action:none; }
+  canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; }
+  #game-wrapper { position:relative; width:100vw; height:100vh; overflow:hidden; }
+  #mainCanvas { position:absolute; top:0; left:0; }
+
+  #launch-screen {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; z-index:10; gap:20px;
+  }
+  #launch-title {
+    font-family:'Press Start 2P',monospace; font-size:clamp(10px,3vw,18px);
+    color:#f5e6c8; text-align:center; line-height:2.2; letter-spacing:2px;
+    text-shadow:0 0 20px rgba(245,230,200,.8),0 0 40px rgba(245,230,200,.4);
+    animation:pulse-glow 2s ease-in-out infinite;
+  }
+  #launch-subtitle {
+    font-family:'Crimson Pro',serif; font-size:clamp(14px,4vw,22px);
+    color:rgba(200,212,232,.7); font-style:italic; text-align:center; letter-spacing:3px;
+  }
+  @keyframes pulse-glow {
+    0%,100%{text-shadow:0 0 20px rgba(245,230,200,.8),0 0 40px rgba(245,230,200,.4);}
+    50%{text-shadow:0 0 30px rgba(245,230,200,1),0 0 60px rgba(245,230,200,.6),0 0 80px rgba(245,230,200,.3);}
+  }
+  #launch-btn {
+    margin-top:30px; font-family:'Press Start 2P',monospace; font-size:clamp(9px,2.5vw,14px);
+    color:#020510; background:#f5e6c8; border:none; padding:16px 32px; cursor:pointer;
+    box-shadow:4px 4px 0 #8899bb,8px 8px 0 #446688;
+    animation:btn-bounce 1.5s ease-in-out infinite;
+  }
+  #launch-btn:active{transform:translate(4px,4px);box-shadow:none;}
+  @keyframes btn-bounce{0%,100%{transform:translateY(0);}50%{transform:translateY(-6px);}}
+
+  #countdown-overlay {
+    position:absolute; inset:0; display:none;
+    align-items:center; justify-content:center; z-index:20; pointer-events:none;
+  }
+  #countdown-number {
+    font-family:'Press Start 2P',monospace; font-size:clamp(60px,20vw,140px);
+    color:#f5e6c8; text-shadow:0 0 40px rgba(245,230,200,1),0 0 80px rgba(245,230,200,.6);
+  }
+  @keyframes count-pop {
+    0%{transform:scale(2.2);opacity:0;} 25%{transform:scale(1);opacity:1;}
+    75%{transform:scale(1);opacity:1;} 100%{transform:scale(.4);opacity:0;}
+  }
+
+  #hud {
+    position:absolute; top:12px; left:12px; right:12px;
+    display:none; justify-content:space-between; z-index:15; pointer-events:none;
+  }
+  .hud-box {
+    font-family:'Press Start 2P',monospace; font-size:clamp(6px,1.8vw,10px);
+    color:#f5e6c8; background:rgba(2,5,16,.75); border:1px solid rgba(245,230,200,.3);
+    padding:8px 12px; line-height:1.8;
+  }
+
+  #obstacle-name {
+    position:absolute; top:58px; left:50%; transform:translateX(-50%);
+    font-family:'Press Start 2P',monospace; font-size:clamp(7px,2vw,11px);
+    color:#ffcc00; text-shadow:0 0 12px rgba(255,204,0,.9);
+    z-index:16; pointer-events:none; display:none; white-space:nowrap;
+  }
+  @keyframes name-pop{0%{transform:translateX(-50%) scale(1.6);}100%{transform:translateX(-50%) scale(1);}}
+
+  #dodge-hint {
+    position:absolute; bottom:90px; left:50%; transform:translateX(-50%);
+    font-family:'Press Start 2P',monospace; font-size:clamp(6px,1.8vw,9px);
+    color:rgba(245,230,200,.6); text-align:center; z-index:15;
+    display:none; animation:blink 1.2s step-end infinite; white-space:nowrap;
+  }
+  @keyframes blink{0%,100%{opacity:1;}50%{opacity:0;}}
+
+  #spacewalk-overlay {
+    position:absolute; inset:0; display:none;
+    align-items:center; justify-content:center; z-index:22; pointer-events:all; cursor:pointer;
+  }
+  #spacewalk-text {
+    font-family:'Press Start 2P',monospace; font-size:clamp(8px,2.5vw,14px);
+    color:#f5e6c8; text-align:center; line-height:2.4;
+    text-shadow:0 0 20px rgba(245,230,200,1);
+    animation:blink 1s step-end infinite;
+    padding:20px; border:2px solid rgba(245,230,200,.3);
+    background:rgba(2,5,16,.6);
+  }
+
+  #rpg-dialog {
+    position:absolute; bottom:0; left:0; right:0; background:rgba(2,5,16,.97);
+    border-top:3px solid #f5e6c8; z-index:30; display:none; flex-direction:column;
+    padding:24px 28px; gap:14px; min-height:180px; max-height:48vh;
+  }
+  #rpg-name {
+    font-family:'Press Start 2P',monospace; font-size:clamp(7px,2vw,11px);
+    color:#ffcc00; letter-spacing:2px;
+  }
+  #rpg-text {
+    font-family:'Crimson Pro',serif; font-size:clamp(16px,4.5vw,23px);
+    color:#f5e6c8; line-height:1.85; font-style:italic; flex:1; overflow-y:auto; min-height:65px;
+  }
+  #rpg-continue {
+    font-family:'Press Start 2P',monospace; font-size:clamp(6px,1.8vw,9px);
+    color:rgba(245,230,200,.4); text-align:right; animation:blink 1.4s step-end infinite;
+  }
+
+  .music-note {
+    position:absolute; font-size:22px; animation:float-note 3.5s ease-out forwards;
+    pointer-events:none; z-index:25;
+  }
+  @keyframes float-note{
+    0%{opacity:1;transform:translate(0,0) rotate(0deg);}
+    100%{opacity:0;transform:translate(var(--dx),-100px) rotate(var(--rot));}
+  }
+  #flash { position:absolute; inset:0; background:white; opacity:0; pointer-events:none; z-index:50; transition:opacity .1s; }
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+  <canvas id="mainCanvas"></canvas>
+
+  <div id="launch-screen">
+    <div id="launch-title">✦ MISSÃO LUNAR ✦<br><span style="font-size:.6em;opacity:.7">uma homenagem especial</span></div>
+    <div id="launch-subtitle">para ela, que é essencial</div>
+    <button id="launch-btn" onclick="startCountdown()">▶ INICIAR MISSÃO</button>
+  </div>
+
+  <div id="countdown-overlay"><div id="countdown-number"></div></div>
+
+  <div id="hud">
+    <div class="hud-box">ALT: <span id="hud-alt">0</span>km</div>
+    <div class="hud-box">❤ <span id="hud-lives">3</span></div>
+  </div>
+
+  <div id="obstacle-name"></div>
+  <div id="dodge-hint">← DESVIE! →</div>
+
+  <div id="spacewalk-overlay">
+    <div id="spacewalk-text">✦ CHEGAMOS À LUA ✦<br><br>▼ TOQUE PARA SAIR DA NAVE</div>
+  </div>
+
+  <div id="rpg-dialog">
+    <div id="rpg-name">♡ mensagem estelar</div>
+    <div id="rpg-text"></div>
+    <div id="rpg-continue">▼ toque para continuar</div>
+  </div>
+
+  <div id="flash"></div>
+</div>
+
+<!-- Coloque seu arquivo de música aqui -->
+<audio id="bgMusic" loop preload="auto">
+  <source src="music.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+// ══════════════════════════════════════════════
+// SETUP
+// ══════════════════════════════════════════════
+const canvas = document.getElementById('mainCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, scale;
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  scale = Math.min(W, H) / 400;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ══════════════════════════════════════════════
+// STATE MACHINE
+// ══════════════════════════════════════════════
+const S = {
+  IDLE:'idle', COUNT:'count', LAUNCH:'launch', FLIGHT:'flight',
+  APPROACH:'approach', SW_WAIT:'sw_wait', SPACEWALK:'spacewalk', DIALOG:'dialog'
+};
+let state = S.IDLE;
+let frame = 0;
+let lives = 3;
+let rocketX=0, rocketY=0, rocketVX=0;
+let rocketPhase=0; // 0=full, 1,2=sep, 3=capsule
+let launchProg=0, flightProg=0;
+let moonY=-300, moonLanded=false;
+let capsuleExited=false;
+let hitFlash=0, shakeX=0, shakeY=0;
+let bgScrollY=0;
+let stars=[], obstacles=[], exhaustParts=[], particles=[];
+let stage1Y=0,stage1On=false,stage2Y=0,stage2On=false;
+let sepDone=[false,false];
+let inputDir=0, inputDirY=0, touchStartX=0, touchStartY=0;
+let dialogIndex=0, typeChar=0, typeTimer=0, currentText='';
+let musicStarted=false;
+let swProgress=0;
+let astroX=0,astroY=0,astroAngle=0,astroSpinning=false;
+let spacewalkReady=false;
+let obsNameTimer=0, lastObsType=-1, lastObsFrame=0;
+
+// ══════════════════════════════════════════════
+// STARS
+// ══════════════════════════════════════════════
+function initStars() {
+  stars=[];
+  for(let i=0;i<230;i++) stars.push({
+    x:Math.random()*W, y:Math.random()*H*4,
+    r:Math.random()*1.7+.25, tw:Math.random()*Math.PI*2, sp:Math.random()*.45+.1
+  });
+}
+initStars();
+
+// ══════════════════════════════════════════════
+// PIXEL HELPERS
+// ══════════════════════════════════════════════
+function pR(x,y,w,h,c) {
+  ctx.fillStyle=c;
+  ctx.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
+}
+
+// ══════════════════════════════════════════════
+// DRAW ROCKET (full, 3 stages)
+// ══════════════════════════════════════════════
+function drawRocketFull(cx, cy) {
+  const s=scale*1.2, p=n=>n*s;
+  pR(cx-p(14),cy-p(30),p(5),p(18),'#667799');
+  pR(cx+p(9),cy-p(30),p(5),p(18),'#667799');
+  pR(cx-p(9),cy-p(40),p(18),p(42),'#8899bb');
+  pR(cx-p(8),cy-p(38),p(16),p(4),'#aabbdd');
+  pR(cx-p(8),cy-p(20),p(16),p(2),'#aabbdd');
+  pR(cx-p(9),cy-p(42),p(18),p(3),'#ffcc00');
+  pR(cx-p(8),cy-p(62),p(16),p(22),'#c8d4e8');
+  pR(cx-p(7),cy-p(60),p(14),p(4),'#dde8f8');
+  pR(cx-p(6),cy-p(74),p(12),p(14),'#e8eeff');
+  pR(cx-p(5),cy-p(76),p(10),p(4),'#c8d4e8');
+  pR(cx-p(4),cy-p(82),p(8),p(6),'#dde8f8');
+  pR(cx-p(3),cy-p(86),p(6),p(4),'#eef2ff');
+  pR(cx-p(2),cy-p(89),p(4),p(3),'#ffffff');
+  pR(cx-p(3),cy-p(72),p(6),p(6),'#001133');
+  pR(cx-p(2),cy-p(71),p(4),p(4),'#0033aa');
+  pR(cx-p(1),cy-p(70),p(2),p(2),'#88bbff');
+  drawFaceInWindow(cx,cy-p(70.5));
+  pR(cx-p(8),cy,p(6),p(4),'#556688');
+  pR(cx+p(2),cy,p(6),p(4),'#556688');
+  pR(cx-p(4),cy,p(8),p(4),'#667799');
+  drawFire(cx,cy+p(4),s);
+}
+
+// ══════════════════════════════════════════════
+// DRAW CAPSULE
+// ══════════════════════════════════════════════
+function drawCapsule(cx,cy,withFire=true) {
+  const s=scale*1.2, p=n=>n*s;
+  pR(cx-p(5),cy,p(3),p(3),'#556688');
+  pR(cx+p(2),cy,p(3),p(3),'#556688');
+  pR(cx-p(6),cy-p(14),p(12),p(14),'#e8eeff');
+  pR(cx-p(5),cy-p(12),p(10),p(4),'#dde8f8');
+  pR(cx-p(4),cy-p(18),p(8),p(4),'#dde8f8');
+  pR(cx-p(3),cy-p(21),p(6),p(3),'#eef2ff');
+  pR(cx-p(2),cy-p(23),p(4),p(2),'#ffffff');
+  pR(cx-p(3),cy-p(12),p(6),p(6),'#001133');
+  pR(cx-p(2),cy-p(11),p(4),p(4),'#0033aa');
+  pR(cx-p(1),cy-p(10),p(2),p(2),'#88bbff');
+  if (!capsuleExited) drawFaceInWindow(cx,cy-p(10.5));
+  if (withFire&&!capsuleExited) {
+    const f=Math.floor(frame/4)%2;
+    const sets=[
+      [[-1,0,3,3,'#ff6b00'],[-1,3,3,2,'#ffcc00']],
+      [[-2,0,4,4,'#ff3300'],[-1,4,2,2,'#ff6b00']],
+    ];
+    sets[f].forEach(([dx,dy,w,h,c])=>pR(cx+dx*scale,cy+dy*scale,w*scale,h*scale,c));
+  }
+}
+
+// ══════════════════════════════════════════════
+// FIRE (main exhaust)
+// ══════════════════════════════════════════════
+function drawFire(cx,cy,s) {
+  const p=n=>n*s, f=Math.floor(frame/3)%4;
+  const frames=[
+    [[0,0,4,5,'#ff6b00'],[0,5,4,4,'#ffcc00'],[-1,9,5,3,'#ffff88']],
+    [[-1,0,5,6,'#ff3300'],[0,6,4,5,'#ff6b00'],[-1,11,5,4,'#ffcc00']],
+    [[0,0,4,7,'#ff6b00'],[-1,7,5,5,'#ffcc00'],[0,12,4,3,'#ffff88']],
+    [[-1,0,5,5,'#ff3300'],[0,5,4,6,'#ff6b00'],[0,11,3,4,'#ffcc00']],
+  ];
+  [cx-p(5),cx+p(2)].forEach(nx=>{
+    frames[f].forEach(([dx,dy,w,h,c])=>pR(nx+dx*s,cy+dy*s,w*s,h*s,c));
+  });
+  if(frame%3===0) for(let i=0;i<4;i++) exhaustParts.push({
+    x:cx+(Math.random()-.5)*p(14),y:cy+p(14),
+    vx:(Math.random()-.5)*1.5,vy:Math.random()*2.5+1,
+    life:45,max:45,r:Math.random()*5*scale+2*scale,
+    col:`rgba(${140+Math.random()*60|0},${120+Math.random()*40|0},100,`
+  });
+}
+
+// ══════════════════════════════════════════════
+// FACE IN WINDOW
+// ══════════════════════════════════════════════
+function drawFaceInWindow(cx,cy) {
+  const p=n=>n*scale;
+  pR(cx-p(1),cy,p(2),p(2),'#ffddcc');
+  pR(cx-p(1),cy-p(1),p(2),p(1),'#ff99aa');
+  ctx.fillStyle='#222';
+  ctx.fillRect(Math.round(cx-p(.8)),Math.round(cy+p(.2)),Math.round(p(.7)),Math.round(p(.7)));
+  ctx.fillRect(Math.round(cx+p(.3)),Math.round(cy+p(.2)),Math.round(p(.7)),Math.round(p(.7)));
+}
+
+// ══════════════════════════════════════════════
+// ASTRONAUT FULL BODY
+// ══════════════════════════════════════════════
+function drawAstronaut(cx,cy,angle=0,bob=true) {
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.rotate(angle);
+  const p=n=>n*scale;
+  const bv=bob?Math.sin(frame*.04)*p(2):0;
+  pR(-p(5),bv-p(10),p(4),p(8),'#667799');
+  pR(-p(4),bv-p(9),p(2),p(6),'#8899bb');
+  pR(-p(4),bv-p(12),p(10),p(12),'#dde8f8');
+  pR(-p(3),bv-p(11),p(8),p(10),'#eef2ff');
+  pR(p(1),bv-p(10),p(4),p(3),'#aabbdd');
+  pR(p(2),bv-p(9),p(2),p(1),'#ffcc00');
+  pR(-p(8),bv-p(11),p(5),p(4),'#dde8f8');
+  pR(p(5),bv-p(11),p(5),p(4),'#dde8f8');
+  pR(-p(9),bv-p(8),p(4),p(3),'#c8d4e8');
+  pR(p(7),bv-p(8),p(4),p(3),'#c8d4e8');
+  pR(-p(10),bv-p(7),p(4),p(4),'#ffffff');
+  pR(p(8),bv-p(7),p(4),p(4),'#ffffff');
+  pR(-p(3),bv,p(4),p(8),'#c8d4e8');
+  pR(p(1),bv,p(4),p(8),'#c8d4e8');
+  pR(-p(4),bv+p(7),p(5),p(4),'#8899bb');
+  pR(p(1),bv+p(7),p(5),p(4),'#8899bb');
+  pR(-p(5),bv-p(20),p(12),p(10),'#eef2ff');
+  pR(-p(6),bv-p(18),p(14),p(6),'#f8faff');
+  pR(-p(4),bv-p(22),p(10),p(4),'#eef2ff');
+  pR(-p(3),bv-p(23),p(8),p(2),'#f8faff');
+  pR(-p(4),bv-p(20),p(10),p(8),'#001133');
+  pR(-p(3),bv-p(19),p(8),p(6),'#003399');
+  pR(-p(2),bv-p(18),p(4),p(3),'#4488ff');
+  pR(p(1),bv-p(18),p(2),p(2),'#88bbff');
+  pR(-p(1),bv-p(19),p(2),p(1),'rgba(255,255,255,.5)');
+  pR(-p(3),bv-p(22),p(3),p(2),'#553322');
+  pR(p(1),bv-p(23),p(2),p(2),'#553322');
+  pR(p(4),bv-p(24),p(2),p(3),'#c8d4e8');
+  pR(p(5),bv-p(25),p(2),p(2),'#ffcc00');
+  // jetpack thruster sparkle during spacewalk
+  if(state===S.SPACEWALK&&astroSpinning){
+    const sp=Math.sin(frame*.3);
+    if(sp>.2){
+      pR(-p(5),bv-p(2),p(2),p(3),'#ff6b00');
+      pR(-p(4),bv-p(1),p(1),p(2),'#ffcc00');
+    }
+  }
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════
+// MOON
+// ══════════════════════════════════════════════
+function drawMoon(cx,cy) {
+  const r=80*scale;
+  const grd=ctx.createRadialGradient(cx,cy,r*.5,cx,cy,r*2.4);
+  grd.addColorStop(0,'rgba(245,230,200,.18)');
+  grd.addColorStop(1,'rgba(245,230,200,0)');
+  ctx.fillStyle=grd; ctx.fillRect(cx-r*2.5,cy-r*2.5,r*5,r*5);
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.fillStyle='#e8d8b0'; ctx.fill();
+  [{ox:-30,oy:-20,r:14},{ox:25,oy:15,r:10},{ox:-10,oy:30,r:8},
+   {ox:35,oy:-30,r:6},{ox:-35,oy:20,r:5},{ox:5,oy:-40,r:7}].forEach(c=>{
+    ctx.beginPath(); ctx.arc(cx+c.ox*scale,cy+c.oy*scale,c.r*scale,0,Math.PI*2);
+    ctx.fillStyle='#c8b898'; ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx+c.ox*scale-c.r*.3*scale,cy+c.oy*scale-c.r*.3*scale,c.r*.5*scale,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,255,220,.3)'; ctx.fill();
+  });
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+  ctx.strokeStyle='#d4c090'; ctx.lineWidth=2; ctx.stroke();
+}
+
+// ══════════════════════════════════════════════
+// ROSE
+// ══════════════════════════════════════════════
+function drawRose(cx,cy) {
+  const s=scale*.85, p=n=>n*s;
+  pR(cx-p(.5),cy,p(1.5),p(16),'#2d6e2d');
+  pR(cx-p(2),cy+p(6),p(3),p(1.5),'#2d6e2d');
+  pR(cx+p(1),cy+p(10),p(3),p(1.5),'#2d6e2d');
+  pR(cx-p(5),cy+p(5),p(4),p(3),'#3a8a3a');
+  pR(cx-p(4),cy+p(4),p(2),p(2),'#4aaa4a');
+  pR(cx+p(2),cy+p(9),p(4),p(3),'#3a8a3a');
+  pR(cx+p(3),cy+p(8),p(2),p(2),'#4aaa4a');
+  pR(cx-p(5),cy-p(12),p(10),p(8),'#cc2244');
+  pR(cx-p(4),cy-p(14),p(8),p(6),'#dd3355');
+  pR(cx-p(3),cy-p(15),p(6),p(4),'#ee4466');
+  pR(cx-p(2),cy-p(16),p(4),p(3),'#ff5577');
+  pR(cx-p(7),cy-p(10),p(4),p(5),'#bb1133');
+  pR(cx+p(3),cy-p(10),p(4),p(5),'#bb1133');
+  pR(cx-p(5),cy-p(14),p(4),p(3),'#cc2244');
+  pR(cx+p(1),cy-p(14),p(4),p(3),'#cc2244');
+  pR(cx-p(1.5),cy-p(13),p(3),p(3),'#881122');
+  pR(cx-p(.5),cy-p(13.5),p(1.5),p(1.5),'#aa1122');
+  pR(cx-p(2),cy-p(15),p(2),p(1),'#ff8899');
+  pR(cx+p(1),cy-p(14),p(2),p(1),'#ff8899');
+  if(Math.sin(frame*.07)>.4){
+    pR(cx-p(6),cy-p(16),p(1.5),p(1.5),'#ffffff');
+    pR(cx+p(5),cy-p(13),p(1.5),p(1.5),'#ffffff');
+    pR(cx,cy-p(17),p(1),p(1),'#ffffcc');
+  }
+}
+
+// ══════════════════════════════════════════════
+// OBSTACLE PIXEL ART DRAWERS
+// ══════════════════════════════════════════════
+
+// 0 — Rock asteroid
+function drawRock(ctx, cx, cy, r, rot) {
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot);
+  ctx.beginPath();
+  for(let i=0;i<8;i++){
+    const a=(i/8)*Math.PI*2;
+    const rv=r*(0.62+Math.sin(a*2.1+1.4)*.38);
+    i===0?ctx.moveTo(Math.cos(a)*rv,Math.sin(a)*rv):ctx.lineTo(Math.cos(a)*rv,Math.sin(a)*rv);
+  }
+  ctx.closePath(); ctx.fillStyle='#7a6e5a'; ctx.fill();
+  ctx.beginPath(); ctx.arc(-r*.2,-r*.2,r*.25,0,Math.PI*2);
+  ctx.fillStyle='rgba(0,0,0,.22)'; ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,.07)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.restore();
+}
+
+// 1 — Space duck 🐥
+function drawDuck(cx,cy,s) {
+  const p=n=>n*s;
+  ctx.save(); ctx.translate(cx,cy);
+  pR(-p(10),-p(5),p(20),p(14),'#f5c842');
+  pR(-p(12),-p(3),p(4),p(8),'#f5c842');
+  pR(-p(8),p(1),p(12),p(5),'#e0a800');
+  pR(-p(10),p(2),p(4),p(3),'#e0a800');
+  pR(p(4),-p(12),p(12),p(10),'#f5c842');
+  pR(p(12),-p(10),p(3),p(3),'#ffffff');
+  pR(p(13),-p(9),p(2),p(2),'#1a1a1a');
+  pR(p(14),-p(8),p(5),p(3),'#ff8c00');
+  pR(p(14),-p(6),p(5),p(2),'#cc6600');
+  // helmet
+  ctx.strokeStyle='rgba(100,200,255,.65)'; ctx.lineWidth=1.5;
+  ctx.strokeRect(Math.round(p(2)),Math.round(-p(15)),Math.round(p(12)),Math.round(p(12)));
+  ctx.fillStyle='rgba(100,180,255,.18)'; ctx.fillRect(Math.round(p(2)),Math.round(-p(15)),Math.round(p(12)),Math.round(p(12)));
+  pR(-p(6),p(9),p(5),p(3),'#ff8c00');
+  pR(p(2),p(9),p(5),p(3),'#ff8c00');
+  ctx.restore();
+}
+
+// 2 — Alien 👽
+function drawAlien(cx,cy,s) {
+  const p=n=>n*s;
+  ctx.save(); ctx.translate(cx,cy);
+  pR(-p(8),-p(2),p(16),p(18),'#44cc44');
+  pR(-p(6),-p(4),p(12),p(4),'#55dd55');
+  pR(-p(10),-p(18),p(20),p(16),'#44cc44');
+  pR(-p(12),-p(14),p(4),p(8),'#44cc44');
+  pR(p(8),-p(14),p(4),p(8),'#44cc44');
+  pR(-p(8),-p(16),p(7),p(8),'#001100');
+  pR(p(1),-p(16),p(7),p(8),'#001100');
+  pR(-p(7),-p(15),p(5),p(6),'#00ee00');
+  pR(p(2),-p(15),p(5),p(6),'#00ee00');
+  pR(-p(6),-p(14),p(3),p(3),'#88ff88');
+  pR(p(3),-p(14),p(3),p(3),'#88ff88');
+  const po=Math.sin(frame*.09)*p(1);
+  pR(-p(5.5)+po,-p(13.5),p(2),p(2),'#003300');
+  pR(p(3.5)+po,-p(13.5),p(2),p(2),'#003300');
+  pR(-p(4),-p(4),p(8),p(2),'#228822');
+  pR(-p(5),-p(3),p(2),p(2),'#228822');
+  pR(p(3),-p(3),p(2),p(2),'#228822');
+  const aw=Math.sin(frame*.11)*p(3);
+  pR(-p(14),-p(4)+aw,p(6),p(4),'#44cc44');
+  pR(p(8),-p(4)-aw,p(6),p(4),'#44cc44');
+  pR(-p(6),p(16),p(4),p(6),'#33aa33');
+  pR(p(2),p(16),p(4),p(6),'#33aa33');
+  pR(-p(8),p(22),p(7),p(3),'#228822');
+  pR(p(1),p(22),p(7),p(3),'#228822');
+  ctx.restore();
+}
+
+// 3 — Hello Kitty 🎀
+function drawHelloKitty(cx,cy,s) {
+  const p=n=>n*s;
+  ctx.save(); ctx.translate(cx,cy);
+  pR(-p(8),p(2),p(16),p(16),'#ffffff');
+  pR(-p(9),p(10),p(18),p(10),'#ff3366');
+  pR(-p(11),p(14),p(22),p(6),'#ff3366');
+  pR(-p(10),-p(18),p(20),p(20),'#ffffff');
+  pR(-p(10),-p(22),p(7),p(7),'#ffffff');
+  pR(p(3),-p(22),p(7),p(7),'#ffffff');
+  pR(-p(9),-p(21),p(5),p(5),'#ffccdd');
+  pR(p(4),-p(21),p(5),p(5),'#ffccdd');
+  // eyes X style
+  pR(-p(6),-p(11),p(4),p(2),'#111');
+  pR(-p(6),-p(9),p(2),p(4),'#111');
+  pR(-p(4),-p(9),p(2),p(4),'#111');
+  pR(p(2),-p(11),p(4),p(2),'#111');
+  pR(p(2),-p(9),p(2),p(4),'#111');
+  pR(p(4),-p(9),p(2),p(4),'#111');
+  pR(-p(1),-p(8),p(2),p(2),'#ff9999');
+  // bow
+  pR(p(5),-p(20),p(8),p(5),'#ff0044');
+  pR(p(6),-p(22),p(3),p(2),'#ff0044');
+  pR(p(7),-p(19),p(2),p(2),'#ff6688');
+  pR(-p(13),p(4),p(5),p(6),'#ffffff');
+  pR(p(8),p(4),p(5),p(6),'#ffffff');
+  pR(-p(5),p(20),p(4),p(5),'#ffccdd');
+  pR(p(1),p(20),p(4),p(5),'#ffccdd');
+  // whiskers
+  pR(-p(10),-p(9),p(4),p(1),'#ccc');
+  pR(-p(10),-p(7),p(4),p(1),'#ccc');
+  pR(p(6),-p(9),p(4),p(1),'#ccc');
+  pR(p(6),-p(7),p(4),p(1),'#ccc');
+  ctx.restore();
+}
+
+// 4 — Suspicious space toy rocket 🚀 (the one he said 💀)
+function drawToyRocket(cx,cy,s) {
+  const p=n=>n*s;
+  ctx.save(); ctx.translate(cx,cy);
+  // tip
+  pR(-p(4),-p(24),p(8),p(4),'#ff6688');
+  pR(-p(5),-p(20),p(10),p(4),'#ff6688');
+  pR(-p(6),-p(16),p(12),p(4),'#ff4466');
+  // head
+  pR(-p(7),-p(12),p(14),p(8),'#ff6688');
+  pR(-p(8),-p(10),p(16),p(4),'#ff8899');
+  // shaft
+  pR(-p(5),-p(4),p(10),p(22),'#ffaacc');
+  pR(-p(4),-p(2),p(8),p(18),'#ffbbdd');
+  // ridge rings
+  pR(-p(6),p(3),p(12),p(3),'#ff88aa');
+  pR(-p(6),p(10),p(12),p(3),'#ff88aa');
+  // base fins
+  pR(-p(9),p(18),p(8),p(8),'#ff6688');
+  pR(p(1),p(18),p(8),p(8),'#ff6688');
+  pR(-p(8),p(20),p(6),p(6),'#ff88aa');
+  pR(p(2),p(20),p(6),p(6),'#ff88aa');
+  // fire
+  pR(-p(3),p(26),p(6),p(5),'#ff6b00');
+  pR(-p(2),p(31),p(4),p(4),'#ffcc00');
+  pR(-p(1),p(35),p(2),p(3),'#ffff88');
+  // stars decoration
+  pR(-p(2),p(5),p(2),p(2),'#ffffff');
+  pR(p(2),p(13),p(2),p(2),'#ffffff');
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════
+// OBSTACLE SYSTEM
+// ══════════════════════════════════════════════
+const OBS_NAMES=['💥 ASTEROIDE!','🐥 PATO ESPACIAL?!','👽 INVASÃO ALIENÍGENA!','🎀 HELLO KITTY DO ESPAÇO?!','🚀 UMA PIKA VOADORA...'];
+const OBS_SIZES=[1, 0.9, 1.05, 1.0, 0.85];
+
+function trySpawnObstacle() {
+  // frame interval varies 50-100 for a busy sky
+  const interval=50+Math.random()*50;
+  if(frame-lastObsFrame<interval) return;
+  lastObsFrame=frame;
+  let type;
+  do{type=Math.floor(Math.random()*5);}while(type===lastObsType&&Math.random()>.25);
+  lastObsType=type;
+  const side=Math.random()>.5;
+  const sz=OBS_SIZES[type]*scale;
+  obstacles.push({
+    type, sz,
+    x:side?-90:W+90, y:H*.08+Math.random()*H*.58,
+    vx:side?(1.3+Math.random()*2.4)*scale:-(1.3+Math.random()*2.4)*scale,
+    vy:(Math.random()-.4)*scale*.9,
+    r:(16+Math.random()*16)*scale,
+    rot:Math.random()*Math.PI*2, rotV:(Math.random()-.5)*.065
+  });
+  const ne=document.getElementById('obstacle-name');
+  ne.textContent=OBS_NAMES[type];
+  ne.style.display='block';
+  ne.style.animation='none'; ne.offsetHeight;
+  ne.style.animation='name-pop .4s ease-out';
+  obsNameTimer=100;
+}
+
+function drawObstacle(o) {
+  ctx.save(); ctx.translate(o.x,o.y);
+  if(o.type===0){
+    drawRock(ctx,0,0,o.r,o.rot);
+  } else {
+    ctx.rotate(Math.sin(frame*.025+o.x)*.1);
+    switch(o.type){
+      case 1: drawDuck(0,0,o.sz); break;
+      case 2: drawAlien(0,0,o.sz); break;
+      case 3: drawHelloKitty(0,0,o.sz); break;
+      case 4: drawToyRocket(0,0,o.sz); break;
+    }
+  }
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════
+// BACKGROUND
+// ══════════════════════════════════════════════
+function drawBG() {
+  const grd=ctx.createLinearGradient(0,0,0,H);
+  grd.addColorStop(0,'#000208'); grd.addColorStop(.5,'#020510'); grd.addColorStop(1,'#010318');
+  ctx.fillStyle=grd; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.globalAlpha=.06;
+  const n1=ctx.createRadialGradient(W*.3,H*.2,0,W*.3,H*.2,W*.5);
+  n1.addColorStop(0,'#4466ff'); n1.addColorStop(1,'transparent');
+  ctx.fillStyle=n1; ctx.fillRect(0,0,W,H);
+  const n2=ctx.createRadialGradient(W*.75,H*.65,0,W*.75,H*.65,W*.42);
+  n2.addColorStop(0,'#aa44ff'); n2.addColorStop(1,'transparent');
+  ctx.fillStyle=n2; ctx.fillRect(0,0,W,H);
+  ctx.restore();
+  stars.forEach(s=>{
+    const sy=((s.y-bgScrollY*s.sp)%(H*4)+H*4)%(H*4)-H;
+    const tw=.5+Math.sin(s.tw+frame*.02)*.5;
+    ctx.beginPath(); ctx.arc(s.x,sy,s.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(232,240,255,${tw})`; ctx.fill();
+  });
+}
+
+// ══════════════════════════════════════════════
+// DIALOG & TYPEWRITER
+// ══════════════════════════════════════════════
+const PAGES=[
+  "oi.",
+  "não é ano novo, nem mesmo seu aniversário, ou uma data festiva pra ter motivo de celebrar.",
+  "e mesmo assim decido enaltecer um brinde aos pequenos momentos com você.",
+  "e por escolha, eu permaneci aqui pra te ver em todos os momentos de pertinho, com a sua preguiça diurna e sua sonolência noturna e apreciando todos os tipos de face do seu ser",
+  "e todos os trajeitos do teu bem entender.",
+  "e eu? vou me fazer presente na tua bolha, ficar ouvindo aqueles refrões de músicas em inglês e traduzi-las como dois bestas no português e ver como fica engraçado, ou até mesmo quando julgamos alguém e ficamos debochando sobre.",
+  "e por falar em engraçado, um brinde às caretinhas que te pertencem no dia a dia, tal como botar os dentinhos pra fora sendo mais uma de suas sapequices.",
+  "e também eu não posso deixar de contar sobre as insurgências que aparecem em seus lábios, e depois nos cantos da sua boca quando se conta uma piada muito besta... sim, aquele bendito sorriso de lado que você faz naturalmente",
+  "...ou então quando você faz aquele franzido na testa com seu jeito de julgar, e fica ressaltando que agora tme linhas de expressões quando na verdade se assemelha muito à ramificações de flores.",
+  "um brinde também às mudanças que você faz na vida de qualquer pessoa, como na minha, com seus pequenos detalhes e melhorias das quais eu nem sabia que era possível ter. porque vendo assim, é perceptívei que seu nome deveria ser gravado nas estrelas, talvez com uma rosa plantada nela com o seu próprio nome.",
+  "e claro, eu poderia listar todos os mínimos detalhes que você agrega, desde os caprichos pelos quais você é reconhecida. e até por pequenas injustiças que te acontecem.",
+  "mas a verdade é que assim como água, comida e ar, você se tornou essencial. você se tornou tão bonita quanto olhar pra lua cheia de noite, e quem me dera se eu pudesse colocar uma rosa lá em seu nome e todas as noites olhar por um telescópio.",
+  "e não digo como necessidade, mas por apreciação do quão especial tu és",
+  "e se um dia meus olhos fechassem, que a silhueta do teu ser seja vivida em cada pensamento meu até o meu fim. e que você nunca deixe de ser tão simbólica quanto a lua e os astros sempre",
+  "✦  ✦  ✦"
+];
+
+function showPage(i){
+  currentText=''; typeChar=0; typeTimer=0;
+  document.getElementById('rpg-text').textContent='';
+}
+
+function advanceDialog(){
+  if(typeChar<PAGES[dialogIndex].length){
+    currentText=PAGES[dialogIndex];
+    typeChar=PAGES[dialogIndex].length;
+    document.getElementById('rpg-text').textContent=currentText;
+    return;
+  }
+  dialogIndex++;
+  if(dialogIndex>=PAGES.length){
+    document.getElementById('rpg-dialog').style.display='none';
+    return;
+  }
+  showPage(dialogIndex);
+}
+
+// Slow: 1 char every 6 frames ≈ 10 chars/sec at 60fps — elegant pace
+function updateTypewriter(){
+  if(state!==S.DIALOG) return;
+  if(typeChar<PAGES[dialogIndex].length){
+    typeTimer++;
+    if(typeTimer%6===0){
+      currentText+=PAGES[dialogIndex][typeChar];
+      typeChar++;
+      document.getElementById('rpg-text').textContent=currentText;
+    }
+  }
+}
+
+// ══════════════════════════════════════════════
+// MUSIC
+// ══════════════════════════════════════════════
+function startMusic(){
+  if(musicStarted) return;
+  musicStarted=true;
+  const el=document.getElementById('bgMusic');
+  el.volume=.75;
+  el.play().catch(()=>startWebAudio());
+  spawnNotes();
+}
+function startWebAudio(){
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)();
+    const notes=[261.63,329.63,392,523.25,659.25];
+    const mel=[523.25,659.25,783.99,880,783.99,659.25,523.25,440];
+    function pad(){
+      notes.forEach(f=>{
+        const o=ac.createOscillator(),g=ac.createGain(),fi=ac.createBiquadFilter();
+        o.type='sine'; o.frequency.value=f; fi.type='lowpass'; fi.frequency.value=1200;
+        g.gain.setValueAtTime(0,ac.currentTime);
+        g.gain.linearRampToValueAtTime(.03,ac.currentTime+1.4);
+        g.gain.linearRampToValueAtTime(0,ac.currentTime+8);
+        o.connect(fi); fi.connect(g); g.connect(ac.destination);
+        o.start(); o.stop(ac.currentTime+8);
+      });
+      setTimeout(pad,6500);
+    }
+    function note(i){
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.type='triangle'; o.frequency.value=mel[i%mel.length];
+      g.gain.setValueAtTime(0,ac.currentTime);
+      g.gain.linearRampToValueAtTime(.07,ac.currentTime+.12);
+      g.gain.linearRampToValueAtTime(0,ac.currentTime+.9);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime+1);
+      setTimeout(()=>note(i+1),1000+Math.random()*400);
+    }
+    pad(); setTimeout(()=>note(0),900);
+  }catch(e){}
+}
+function spawnNotes(){
+  const ns=['♪','♫','♩','♬','♭'];
+  const w=document.getElementById('game-wrapper');
+  function add(){
+    const el=document.createElement('div');
+    el.className='music-note';
+    el.textContent=ns[Math.floor(Math.random()*ns.length)];
+    el.style.left=(15+Math.random()*70)+'%';
+    el.style.bottom='185px';
+    el.style.color=`hsl(${25+Math.random()*40},80%,80%)`;
+    el.style.setProperty('--dx',(Math.random()-.5)*80+'px');
+    el.style.setProperty('--rot',(Math.random()-.5)*55+'deg');
+    w.appendChild(el);
+    setTimeout(()=>el.remove(),3500);
+    if(state===S.DIALOG) setTimeout(add,700+Math.random()*800);
+  }
+  add();
+}
+
+// ══════════════════════════════════════════════
+// GAME FLOW
+// ══════════════════════════════════════════════
+let countV=3;
+
+function startCountdown(){
+  document.getElementById('launch-screen').style.display='none';
+  state=S.COUNT;
+  rocketX=W/2; rocketY=H+100*scale; rocketVX=0;
+  moonY=-300*scale; moonLanded=false; capsuleExited=false;
+  obstacles=[]; particles=[]; exhaustParts=[];
+  lives=3; rocketPhase=0; stage1On=false; stage2On=false;
+  sepDone=[false,false]; flightProg=0; launchProg=0;
+  bgScrollY=0; lastObsFrame=0; obsNameTimer=0; lastObsType=-1;
+  astroX=W/2; astroY=H*.5; astroAngle=0; astroSpinning=false;
+  spacewalkReady=false; swProgress=0;
+  document.getElementById('hud-lives').textContent=lives;
+  document.getElementById('hud-alt').textContent='0';
+  document.getElementById('dodge-hint').style.display='none';
+  document.getElementById('rpg-dialog').style.display='none';
+  document.getElementById('spacewalk-overlay').style.display='none';
+  document.getElementById('obstacle-name').style.display='none';
+  musicStarted=false; countV=3;
+  showCountdown();
+}
+
+function showCountdown(){
+  const ov=document.getElementById('countdown-overlay');
+  const ne=document.getElementById('countdown-number');
+  ov.style.display='flex';
+  function tick(){
+    ne.style.animation='none'; ne.offsetHeight;
+    ne.style.animation='count-pop 1s ease-out forwards';
+    if(countV>0){ ne.textContent=countV; countV--; setTimeout(tick,1000); }
+    else {
+      ne.textContent='🚀';
+      setTimeout(()=>{ ov.style.display='none'; beginLaunch(); },1000);
+    }
+  }
+  tick();
+}
+
+function beginLaunch(){
+  state=S.LAUNCH; launchProg=0; rocketY=H-60*scale;
+  document.getElementById('hud').style.display='flex';
+}
+
+function beginSpacewalk(){
+  document.getElementById('spacewalk-overlay').style.display='none';
+  state=S.SPACEWALK;
+  astroX=rocketX; astroY=rocketY-20*scale;
+  astroAngle=0; astroSpinning=true; swProgress=0;
+  capsuleExited=true;
+}
+
+// ══════════════════════════════════════════════
+// COLLISION
+// ══════════════════════════════════════════════
+function checkCollision(){
+  if(hitFlash>0||lives<=0) return;
+  const rx=rocketX, ry=rocketY-40*scale, rr=20*scale;
+  obstacles.forEach((o,i)=>{
+    const dx=o.x-rx, dy=o.y-ry;
+    if(Math.sqrt(dx*dx+dy*dy)<rr+o.r*.5){
+      lives--;
+      document.getElementById('hud-lives').textContent=lives;
+      hitFlash=45; shakeX=12; shakeY=12;
+      for(let k=0;k<18;k++){
+        const a=(k/18)*Math.PI*2, sp=(1+Math.random()*3)*scale;
+        particles.push({x:o.x,y:o.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+          life:40+Math.random()*20,max:60,
+          c:['#ff6b00','#ffcc00','#ff3300','#ffffff'][Math.floor(Math.random()*4)],
+          r:(2+Math.random()*3)*scale});
+      }
+      obstacles.splice(i,1);
+      document.getElementById('flash').style.opacity='.5';
+      setTimeout(()=>document.getElementById('flash').style.opacity='0',200);
+      if(lives<=0) setTimeout(()=>startCountdown(),2200);
+    }
+  });
+}
+
+// ══════════════════════════════════════════════
+// INPUT
+// ══════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft') inputDir=-1;
+  if(e.key==='ArrowRight') inputDir=1;
+  if(e.key==='ArrowUp') inputDirY=-1;
+  if(e.key==='ArrowDown') inputDirY=1;
+  if(e.key===' '||e.key==='Enter'){
+    if(state===S.DIALOG) advanceDialog();
+    if(state===S.SW_WAIT) beginSpacewalk();
+  }
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight') inputDir=0;
+  if(e.key==='ArrowUp'||e.key==='ArrowDown') inputDirY=0;
+});
+document.addEventListener('touchstart',e=>{
+  touchStartX=e.touches[0].clientX;
+  touchStartY=e.touches[0].clientY;
+  if(state===S.DIALOG){advanceDialog();return;}
+  if(state===S.SW_WAIT){beginSpacewalk();return;}
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  if(state!==S.FLIGHT&&state!==S.APPROACH) return;
+  const dx=e.touches[0].clientX-touchStartX;
+  const dy=e.touches[0].clientY-touchStartY;
+  if(Math.abs(dx)>8) inputDir=dx>0?1:-1;
+  if(Math.abs(dy)>8) inputDirY=dy>0?1:-1;
+},{passive:true});
+document.addEventListener('touchend',()=>{inputDir=0;inputDirY=0;});
+document.getElementById('rpg-dialog').addEventListener('click',advanceDialog);
+document.getElementById('rpg-dialog').addEventListener('touchend',e=>{e.preventDefault();advanceDialog();});
+document.getElementById('spacewalk-overlay').addEventListener('click',()=>{if(state===S.SW_WAIT)beginSpacewalk();});
+
+// ══════════════════════════════════════════════
+// UPDATE
+// ══════════════════════════════════════════════
+function update(){
+  frame++;
+  shakeX*=.8; shakeY*=.8;
+  if(hitFlash>0) hitFlash--;
+  if(obsNameTimer>0){obsNameTimer--;if(obsNameTimer===0)document.getElementById('obstacle-name').style.display='none';}
+
+  exhaustParts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.life--;});
+  exhaustParts=exhaustParts.filter(p=>p.life>0);
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.1*scale;p.life--;});
+  particles=particles.filter(p=>p.life>0);
+
+  // LAUNCH (~4s)
+  if(state===S.LAUNCH){
+    launchProg+=.004; bgScrollY+=4;
+    rocketY=(H-60*scale)-launchProg*H*.5;
+    rocketX=W/2;
+    document.getElementById('hud-alt').textContent=Math.floor(launchProg*80);
+    if(launchProg>=1){state=S.FLIGHT;document.getElementById('dodge-hint').style.display='block';}
+  }
+
+  // FLIGHT — 35 seconds @60fps=2100fr → speed=1/2100≈0.000476
+  if(state===S.FLIGHT){
+    flightProg+=0.000476;
+    bgScrollY+=5;
+
+    rocketVX+=inputDir*.45*scale; rocketVX*=.84;
+    rocketX+=rocketVX;
+    rocketX=Math.max(50*scale,Math.min(W-50*scale,rocketX));
+    let rocketVY_flight = inputDirY*1.8*scale;
+    rocketY+=rocketVY_flight;
+    rocketY=Math.max(H*.15,Math.min(H*.8,rocketY));
+
+    document.getElementById('hud-alt').textContent=Math.floor(80+flightProg*9000);
+
+    if(flightProg>.22&&!sepDone[0]){sepDone[0]=true;rocketPhase=1;stage1Y=rocketY;stage1On=true;}
+    if(flightProg>.52&&!sepDone[1]){sepDone[1]=true;rocketPhase=2;stage2Y=rocketY;stage2On=true;}
+    if(flightProg>.78) rocketPhase=3;
+
+    if(stage1On){stage1Y+=4*scale;if(stage1Y>H+200)stage1On=false;}
+    if(stage2On){stage2Y+=2.5*scale;if(stage2Y>H+200)stage2On=false;}
+
+    trySpawnObstacle();
+    obstacles.forEach(o=>{o.x+=o.vx;o.y+=o.vy;o.rot+=o.rotV;});
+    obstacles=obstacles.filter(o=>o.x>-180&&o.x<W+180);
+    checkCollision();
+
+    if(flightProg>=1){
+      state=S.APPROACH; moonY=-130*scale;
+      document.getElementById('dodge-hint').style.display='none';
+      obstacles=[];
+    }
+  }
+
+  // APPROACH — moon descends
+  if(state===S.APPROACH){
+    moonY+=1.2*scale; bgScrollY+=.6;
+    rocketVX+=inputDir*.3*scale; rocketVX*=.85;
+    rocketX+=rocketVX; rocketX=Math.max(50*scale,Math.min(W-50*scale,rocketX));
+    rocketY+=inputDirY*1.6*scale;
+    rocketY=Math.max(H*.2,Math.min(H*.85,rocketY));
+    if(moonY>=H*.18){
+      moonY=H*.18;
+      if(!spacewalkReady){
+        spacewalkReady=true;
+        state=S.SW_WAIT;
+        document.getElementById('spacewalk-overlay').style.display='flex';
+      }
+    }
+  }
+
+  // SPACEWALK — dramatic spin to moon
+  if(state===S.SPACEWALK){
+    swProgress+=.007;
+    const moonCX=W/2, moonCY=moonY+66*scale;
+    astroAngle+=.11;
+    const t=Math.min(swProgress,1);
+    const ease=t*t*(3-2*t);
+    const spiral=Math.sin(swProgress*7)*22*scale*(1-ease);
+    astroX=rocketX+(moonCX-rocketX)*ease+spiral;
+    astroY=(rocketY-20*scale)+(moonCY-(rocketY-20*scale))*ease;
+
+    if(swProgress>1){
+      astroSpinning=false; astroAngle=0;
+      astroX=moonCX; astroY=moonCY;
+      moonLanded=true;
+      setTimeout(()=>{
+        document.getElementById('hud').style.display='none';
+        state=S.DIALOG;
+        dialogIndex=0; showPage(0);
+        document.getElementById('rpg-dialog').style.display='flex';
+        startMusic();
+      },700);
+    }
+  }
+
+  updateTypewriter();
+}
+
+// ══════════════════════════════════════════════
+// RENDER helpers
+// ══════════════════════════════════════════════
+function drawStage1(cx,cy){
+  const s=scale*1.2, p=n=>n*s;
+  pR(cx-p(9),cy-p(25),p(18),p(28),'#8899bb');
+  pR(cx-p(14),cy-p(18),p(5),p(12),'#667799');
+  pR(cx+p(9),cy-p(18),p(5),p(12),'#667799');
+  pR(cx-p(8),cy,p(6),p(4),'#556688');
+  pR(cx+p(2),cy,p(6),p(4),'#556688');
+  ctx.globalAlpha=.55;
+  pR(cx-p(4),cy+p(4),p(4),p(4),'#ff6b00');
+  pR(cx-p(3),cy+p(8),p(2),p(3),'#ffcc00');
+  ctx.globalAlpha=1;
+}
+function drawStage2(cx,cy){
+  const s=scale*1.2, p=n=>n*s;
+  pR(cx-p(8),cy-p(22),p(16),p(22),'#c8d4e8');
+  pR(cx-p(9),cy-p(2),p(18),p(3),'#ffcc00');
+  ctx.globalAlpha=.5;
+  pR(cx-p(3),cy+p(3),p(3),p(4),'#ff6b00');
+  pR(cx+p(1),cy+p(3),p(3),p(4),'#ff6b00');
+  ctx.globalAlpha=1;
+}
+
+// ══════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════
+function render(){
+  ctx.save();
+  if(shakeX>.5||shakeY>.5) ctx.translate((Math.random()-.5)*shakeX,(Math.random()-.5)*shakeY);
+
+  drawBG();
+
+  if(hitFlash>0){
+    ctx.globalAlpha=hitFlash/45*.22; ctx.fillStyle='#ff0000';
+    ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
+  }
+
+  // Moon
+  if([S.APPROACH,S.SW_WAIT,S.SPACEWALK,S.DIALOG].includes(state)){
+    drawMoon(W/2,moonY);
+    if(moonLanded||state===S.DIALOG) drawRose(W/2-28*scale,moonY+65*scale);
+  }
+
+  // Exhaust smoke
+  exhaustParts.forEach(p=>{
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=p.col+(p.life/p.max*.5)+')'; ctx.fill();
+  });
+
+  // Hit particles
+  particles.forEach(p=>{
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r*(p.life/p.max),0,Math.PI*2);
+    ctx.fillStyle=p.c; ctx.globalAlpha=p.life/p.max; ctx.fill(); ctx.globalAlpha=1;
+  });
+
+  // Dropped stages
+  if(stage1On){ctx.globalAlpha=.8;drawStage1(rocketX,stage1Y);ctx.globalAlpha=1;}
+  if(stage2On){ctx.globalAlpha=.8;drawStage2(rocketX,stage2Y);ctx.globalAlpha=1;}
+
+  // Obstacles
+  obstacles.forEach(drawObstacle);
+
+  // Rocket/capsule
+  if(state===S.LAUNCH||state===S.FLIGHT){
+    rocketPhase<3?drawRocketFull(rocketX,rocketY):drawCapsule(rocketX,rocketY);
+  } else if(state===S.APPROACH||state===S.SW_WAIT){
+    drawCapsule(rocketX,rocketY);
+  } else if(state===S.SPACEWALK){
+    drawCapsule(rocketX,rocketY,false);
+    // tether line (dashed, fades as astro gets farther)
+    const tetherAlpha=Math.max(0,.6-swProgress*.7);
+    if(tetherAlpha>.05){
+      ctx.strokeStyle=`rgba(200,220,255,${tetherAlpha})`;
+      ctx.lineWidth=1.5; ctx.setLineDash([5,5]);
+      ctx.beginPath(); ctx.moveTo(astroX,astroY); ctx.lineTo(rocketX,rocketY-15*scale);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    drawAstronaut(astroX,astroY,astroSpinning?astroAngle:0,!astroSpinning);
+  } else if(state===S.DIALOG){
+    drawCapsule(rocketX,rocketY,false);
+    drawAstronaut(W/2,moonY+66*scale,0,true);
+  }
+
+  // Ground (launch area)
+  if((state===S.IDLE||state===S.LAUNCH)&&launchProg<.45){
+    const al=state===S.LAUNCH?Math.max(0,1-launchProg*2.8):1;
+    ctx.globalAlpha=al;
+    ctx.fillStyle='#1a1a2e'; ctx.fillRect(0,H-40*scale,W,40*scale);
+    ctx.fillStyle='#334455'; ctx.fillRect(W/2-55*scale,H-45*scale,110*scale,10*scale);
+    ctx.fillStyle='#445566'; ctx.fillRect(W/2-5*scale,H-55*scale,10*scale,10*scale);
+    const t=frame*.02;
+    ctx.globalAlpha=al*.12;
+    [{x:W*.18,a:-Math.PI/3+Math.sin(t)*.3},{x:W*.82,a:-Math.PI*2/3+Math.sin(t+1)*.3}].forEach(l=>{
+      ctx.save(); ctx.translate(l.x,H-40*scale); ctx.rotate(l.a);
+      const g=ctx.createLinearGradient(0,0,0,-H*.85);
+      g.addColorStop(0,'rgba(255,255,200,.4)'); g.addColorStop(1,'rgba(255,255,200,0)');
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-40*scale,-H*.85); ctx.lineTo(40*scale,-H*.85);
+      ctx.closePath(); ctx.fillStyle=g; ctx.fill(); ctx.restore();
+    });
+    ctx.globalAlpha=1;
+  }
+
+  ctx.restore();
+}
+
+// ══════════════════════════════════════════════
+// LOOP
+// ══════════════════════════════════════════════
+function loop(){ update(); render(); requestAnimationFrame(loop); }
+rocketX=W/2; rocketY=H-70*scale;
+loop();
+</script>
+</body>
+</html>
