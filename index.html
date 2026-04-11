@@ -195,7 +195,8 @@ let stars=[], obstacles=[], exhaustParts=[], particles=[];
 let stage1Y=0,stage1On=false,stage2Y=0,stage2On=false;
 let sepDone=[false,false];
 let inputDir=0, inputDirY=0, touchStartX=0, touchStartY=0;
-let dialogIndex=0, typeChar=0, typeTimer=0, currentText='';
+let dialogIndex=0, currentText='', fullText='';
+let typewriterInterval=null; // ← setInterval handle
 let musicStarted=false;
 let swProgress=0;
 let astroX=0,astroY=0,astroAngle=0,astroSpinning=false;
@@ -348,7 +349,6 @@ function drawAstronaut(cx,cy,angle=0,bob=true) {
   pR(p(1),bv-p(23),p(2),p(2),'#553322');
   pR(p(4),bv-p(24),p(2),p(3),'#c8d4e8');
   pR(p(5),bv-p(25),p(2),p(2),'#ffcc00');
-  // jetpack thruster sparkle during spacewalk
   if(state===S.SPACEWALK&&astroSpinning){
     const sp=Math.sin(frame*.3);
     if(sp>.2){
@@ -417,7 +417,6 @@ function drawRose(cx,cy) {
 // OBSTACLE PIXEL ART DRAWERS
 // ══════════════════════════════════════════════
 
-// 0 — Rock asteroid
 function drawRock(ctx, cx, cy, r, rot) {
   ctx.save(); ctx.translate(cx,cy); ctx.rotate(rot);
   ctx.beginPath();
@@ -433,7 +432,6 @@ function drawRock(ctx, cx, cy, r, rot) {
   ctx.restore();
 }
 
-// 1 — Space duck 🐥
 function drawDuck(cx,cy,s) {
   const p=n=>n*s;
   ctx.save(); ctx.translate(cx,cy);
@@ -446,7 +444,6 @@ function drawDuck(cx,cy,s) {
   pR(p(13),-p(9),p(2),p(2),'#1a1a1a');
   pR(p(14),-p(8),p(5),p(3),'#ff8c00');
   pR(p(14),-p(6),p(5),p(2),'#cc6600');
-  // helmet
   ctx.strokeStyle='rgba(100,200,255,.65)'; ctx.lineWidth=1.5;
   ctx.strokeRect(Math.round(p(2)),Math.round(-p(15)),Math.round(p(12)),Math.round(p(12)));
   ctx.fillStyle='rgba(100,180,255,.18)'; ctx.fillRect(Math.round(p(2)),Math.round(-p(15)),Math.round(p(12)),Math.round(p(12)));
@@ -455,7 +452,6 @@ function drawDuck(cx,cy,s) {
   ctx.restore();
 }
 
-// 2 — Alien 👽
 function drawAlien(cx,cy,s) {
   const p=n=>n*s;
   ctx.save(); ctx.translate(cx,cy);
@@ -486,7 +482,6 @@ function drawAlien(cx,cy,s) {
   ctx.restore();
 }
 
-// 3 — Hello Kitty 🎀
 function drawHelloKitty(cx,cy,s) {
   const p=n=>n*s;
   ctx.save(); ctx.translate(cx,cy);
@@ -498,7 +493,6 @@ function drawHelloKitty(cx,cy,s) {
   pR(p(3),-p(22),p(7),p(7),'#ffffff');
   pR(-p(9),-p(21),p(5),p(5),'#ffccdd');
   pR(p(4),-p(21),p(5),p(5),'#ffccdd');
-  // eyes X style
   pR(-p(6),-p(11),p(4),p(2),'#111');
   pR(-p(6),-p(9),p(2),p(4),'#111');
   pR(-p(4),-p(9),p(2),p(4),'#111');
@@ -506,7 +500,6 @@ function drawHelloKitty(cx,cy,s) {
   pR(p(2),-p(9),p(2),p(4),'#111');
   pR(p(4),-p(9),p(2),p(4),'#111');
   pR(-p(1),-p(8),p(2),p(2),'#ff9999');
-  // bow
   pR(p(5),-p(20),p(8),p(5),'#ff0044');
   pR(p(6),-p(22),p(3),p(2),'#ff0044');
   pR(p(7),-p(19),p(2),p(2),'#ff6688');
@@ -514,7 +507,6 @@ function drawHelloKitty(cx,cy,s) {
   pR(p(8),p(4),p(5),p(6),'#ffffff');
   pR(-p(5),p(20),p(4),p(5),'#ffccdd');
   pR(p(1),p(20),p(4),p(5),'#ffccdd');
-  // whiskers
   pR(-p(10),-p(9),p(4),p(1),'#ccc');
   pR(-p(10),-p(7),p(4),p(1),'#ccc');
   pR(p(6),-p(9),p(4),p(1),'#ccc');
@@ -522,33 +514,25 @@ function drawHelloKitty(cx,cy,s) {
   ctx.restore();
 }
 
-// 4 — Suspicious space toy rocket 🚀 (the one he said 💀)
 function drawToyRocket(cx,cy,s) {
   const p=n=>n*s;
   ctx.save(); ctx.translate(cx,cy);
-  // tip
   pR(-p(4),-p(24),p(8),p(4),'#ff6688');
   pR(-p(5),-p(20),p(10),p(4),'#ff6688');
   pR(-p(6),-p(16),p(12),p(4),'#ff4466');
-  // head
   pR(-p(7),-p(12),p(14),p(8),'#ff6688');
   pR(-p(8),-p(10),p(16),p(4),'#ff8899');
-  // shaft
   pR(-p(5),-p(4),p(10),p(22),'#ffaacc');
   pR(-p(4),-p(2),p(8),p(18),'#ffbbdd');
-  // ridge rings
   pR(-p(6),p(3),p(12),p(3),'#ff88aa');
   pR(-p(6),p(10),p(12),p(3),'#ff88aa');
-  // base fins
   pR(-p(9),p(18),p(8),p(8),'#ff6688');
   pR(p(1),p(18),p(8),p(8),'#ff6688');
   pR(-p(8),p(20),p(6),p(6),'#ff88aa');
   pR(p(2),p(20),p(6),p(6),'#ff88aa');
-  // fire
   pR(-p(3),p(26),p(6),p(5),'#ff6b00');
   pR(-p(2),p(31),p(4),p(4),'#ffcc00');
   pR(-p(1),p(35),p(2),p(3),'#ffff88');
-  // stars decoration
   pR(-p(2),p(5),p(2),p(2),'#ffffff');
   pR(p(2),p(13),p(2),p(2),'#ffffff');
   ctx.restore();
@@ -561,7 +545,6 @@ const OBS_NAMES=['💥 ASTEROIDE!','🐥 PATO ESPACIAL?!','👽 INVASÃO ALIENÍ
 const OBS_SIZES=[1, 0.9, 1.05, 1.0, 0.85];
 
 function trySpawnObstacle() {
-  // frame interval varies 50-100 for a busy sky
   const interval=50+Math.random()*50;
   if(frame-lastObsFrame<interval) return;
   lastObsFrame=frame;
@@ -626,7 +609,7 @@ function drawBG() {
 }
 
 // ══════════════════════════════════════════════
-// DIALOG & TYPEWRITER
+// DIALOG & TYPEWRITER — usando setInterval para funcionar no mobile
 // ══════════════════════════════════════════════
 const PAGES=[
   "oi.",
@@ -646,38 +629,51 @@ const PAGES=[
   "✦  ✦  ✦"
 ];
 
-function showPage(i){
-  currentText=''; typeChar=0; typeTimer=0;
-  document.getElementById('rpg-text').textContent='';
+// Para o intervalo anterior se existir e inicia um novo typewriter
+function stopTypewriter() {
+  if (typewriterInterval !== null) {
+    clearInterval(typewriterInterval);
+    typewriterInterval = null;
+  }
 }
 
-function advanceDialog(){
-  if(typeChar<PAGES[dialogIndex].length){
-    currentText=PAGES[dialogIndex];
-    typeChar=PAGES[dialogIndex].length;
-    document.getElementById('rpg-text').textContent=currentText;
+function showPage(i) {
+  stopTypewriter();
+  fullText = PAGES[i];
+  currentText = '';
+  document.getElementById('rpg-text').textContent = '';
+
+  // 1 letra a cada 75ms ≈ ~13 chars/seg — ritmo lento e elegante
+  typewriterInterval = setInterval(() => {
+    if (currentText.length < fullText.length) {
+      currentText += fullText[currentText.length];
+      document.getElementById('rpg-text').textContent = currentText;
+    } else {
+      stopTypewriter(); // texto completo, para o interval
+    }
+  }, 75);
+}
+
+function advanceDialog() {
+  // Se ainda está digitando: completa o texto imediatamente
+  if (currentText.length < fullText.length) {
+    stopTypewriter();
+    currentText = fullText;
+    document.getElementById('rpg-text').textContent = currentText;
     return;
   }
+  // Texto já completo: avança para a próxima página
   dialogIndex++;
-  if(dialogIndex>=PAGES.length){
-    document.getElementById('rpg-dialog').style.display='none';
+  if (dialogIndex >= PAGES.length) {
+    document.getElementById('rpg-dialog').style.display = 'none';
+    stopTypewriter();
     return;
   }
   showPage(dialogIndex);
 }
 
-// Slow: 1 char every 6 frames ≈ 10 chars/sec at 60fps — elegant pace
-function updateTypewriter(){
-  if(state!==S.DIALOG) return;
-  if(typeChar<PAGES[dialogIndex].length){
-    typeTimer++;
-    if(typeTimer%6===0){
-      currentText+=PAGES[dialogIndex][typeChar];
-      typeChar++;
-      document.getElementById('rpg-text').textContent=currentText;
-    }
-  }
-}
+// updateTypewriter não é mais necessário — removido do loop principal
+function updateTypewriter() { /* no-op: agora usamos setInterval */ }
 
 // ══════════════════════════════════════════════
 // MUSIC
@@ -762,6 +758,7 @@ function startCountdown(){
   document.getElementById('spacewalk-overlay').style.display='none';
   document.getElementById('obstacle-name').style.display='none';
   musicStarted=false; countV=3;
+  stopTypewriter();
   showCountdown();
 }
 
@@ -870,7 +867,6 @@ function update(){
   particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.1*scale;p.life--;});
   particles=particles.filter(p=>p.life>0);
 
-  // LAUNCH (~4s)
   if(state===S.LAUNCH){
     launchProg+=.004; bgScrollY+=4;
     rocketY=(H-60*scale)-launchProg*H*.5;
@@ -879,7 +875,6 @@ function update(){
     if(launchProg>=1){state=S.FLIGHT;document.getElementById('dodge-hint').style.display='block';}
   }
 
-  // FLIGHT — 35 seconds @60fps=2100fr → speed=1/2100≈0.000476
   if(state===S.FLIGHT){
     flightProg+=0.000476;
     bgScrollY+=5;
@@ -912,7 +907,6 @@ function update(){
     }
   }
 
-  // APPROACH — moon descends
   if(state===S.APPROACH){
     moonY+=1.2*scale; bgScrollY+=.6;
     rocketVX+=inputDir*.3*scale; rocketVX*=.85;
@@ -929,7 +923,6 @@ function update(){
     }
   }
 
-  // SPACEWALK — dramatic spin to moon
   if(state===S.SPACEWALK){
     swProgress+=.007;
     const moonCX=W/2, moonCY=moonY+66*scale;
@@ -953,8 +946,6 @@ function update(){
       },700);
     }
   }
-
-  updateTypewriter();
 }
 
 // ══════════════════════════════════════════════
@@ -996,39 +987,32 @@ function render(){
     ctx.fillRect(0,0,W,H); ctx.globalAlpha=1;
   }
 
-  // Moon
   if([S.APPROACH,S.SW_WAIT,S.SPACEWALK,S.DIALOG].includes(state)){
     drawMoon(W/2,moonY);
     if(moonLanded||state===S.DIALOG) drawRose(W/2-28*scale,moonY+65*scale);
   }
 
-  // Exhaust smoke
   exhaustParts.forEach(p=>{
     ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
     ctx.fillStyle=p.col+(p.life/p.max*.5)+')'; ctx.fill();
   });
 
-  // Hit particles
   particles.forEach(p=>{
     ctx.beginPath(); ctx.arc(p.x,p.y,p.r*(p.life/p.max),0,Math.PI*2);
     ctx.fillStyle=p.c; ctx.globalAlpha=p.life/p.max; ctx.fill(); ctx.globalAlpha=1;
   });
 
-  // Dropped stages
   if(stage1On){ctx.globalAlpha=.8;drawStage1(rocketX,stage1Y);ctx.globalAlpha=1;}
   if(stage2On){ctx.globalAlpha=.8;drawStage2(rocketX,stage2Y);ctx.globalAlpha=1;}
 
-  // Obstacles
   obstacles.forEach(drawObstacle);
 
-  // Rocket/capsule
   if(state===S.LAUNCH||state===S.FLIGHT){
     rocketPhase<3?drawRocketFull(rocketX,rocketY):drawCapsule(rocketX,rocketY);
   } else if(state===S.APPROACH||state===S.SW_WAIT){
     drawCapsule(rocketX,rocketY);
   } else if(state===S.SPACEWALK){
     drawCapsule(rocketX,rocketY,false);
-    // tether line (dashed, fades as astro gets farther)
     const tetherAlpha=Math.max(0,.6-swProgress*.7);
     if(tetherAlpha>.05){
       ctx.strokeStyle=`rgba(200,220,255,${tetherAlpha})`;
@@ -1042,7 +1026,6 @@ function render(){
     drawAstronaut(W/2,moonY+66*scale,0,true);
   }
 
-  // Ground (launch area)
   if((state===S.IDLE||state===S.LAUNCH)&&launchProg<.45){
     const al=state===S.LAUNCH?Math.max(0,1-launchProg*2.8):1;
     ctx.globalAlpha=al;
